@@ -25,6 +25,7 @@ const DEFAULTS = {
   useAutoProfit: false,
   useVoucherTds: false,
   estimatedReturnFiled: '' as '' | 'yes' | 'no',
+  companyName: 'Milan Nursery',
   ownerName: 'लाल बहादुर लोप्चन (Lal Bahadur Lopchan)',
   pan: '600256023',
   taxOfficeNote: '',
@@ -69,6 +70,7 @@ export default function PanPage() {
   const [estimatedReturnFiled, setEstimatedReturnFiled] = useState<
     '' | 'yes' | 'no'
   >(stored.estimatedReturnFiled || '')
+  const [companyName, setCompanyName] = useState(stored.companyName)
   const [ownerName, setOwnerName] = useState(stored.ownerName)
   const [pan, setPan] = useState(stored.pan)
   const [taxOfficeNote, setTaxOfficeNote] = useState(stored.taxOfficeNote)
@@ -104,6 +106,7 @@ export default function PanPage() {
       useAutoProfit,
       useVoucherTds,
       estimatedReturnFiled,
+      companyName,
       ownerName,
       pan,
       taxOfficeNote,
@@ -128,6 +131,7 @@ export default function PanPage() {
     useAutoProfit,
     useVoucherTds,
     estimatedReturnFiled,
+    companyName,
     ownerName,
     pan,
     taxOfficeNote,
@@ -173,12 +177,15 @@ export default function PanPage() {
         ? 'No'
         : 'Not set'
 
+  const companyLabel = companyName.trim() || '—'
+
   const irdCopyLines = useMemo(() => {
     const netLabel = result.netPayable > 0 ? 'Net payable' : 'Surplus (credit)'
     const netValue =
       result.netPayable > 0 ? result.netPayable : result.surplus
     return [
-      `Milan Nursery — IRD copy sheet`,
+      `${companyLabel} — IRD copy sheet`,
+      `Company: ${companyLabel}`,
       `Owner: ${ownerName || '—'}`,
       `PAN: ${pan || '—'}`,
       `Fiscal year: ${fiscalYear}`,
@@ -200,6 +207,7 @@ export default function PanPage() {
       `Annex / B2B notes: ${annexNotes || '—'}`,
     ]
   }, [
+    companyLabel,
     ownerName,
     pan,
     fiscalYear,
@@ -252,6 +260,7 @@ export default function PanPage() {
     setOtherTds(DEFAULTS.otherTds)
     setUseVoucherTds(false)
     setEstimatedReturnFiled(DEFAULTS.estimatedReturnFiled)
+    setCompanyName(DEFAULTS.companyName)
     setOwnerName(DEFAULTS.ownerName)
     setPan(DEFAULTS.pan)
     setTaxOfficeNote(DEFAULTS.taxOfficeNote)
@@ -261,7 +270,7 @@ export default function PanPage() {
   return (
     <div className="page-section">
       <header className="section-intro">
-        <p className="firm-tag">Milan Nursery PAN</p>
+        <p className="firm-tag">{companyLabel} PAN</p>
         <h1>Yearly income tax for FY {fiscalYear}</h1>
         <p className="lede">
           Sales, purchases, expenses, profit, and TDS — then copy a simple IRD
@@ -541,6 +550,14 @@ export default function PanPage() {
 
         <div className="prep-grid">
           <label className="field">
+            <span>Company / firm name</span>
+            <input
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              placeholder="e.g. Milan Nursery"
+            />
+          </label>
+          <label className="field">
             <span>Owner name</span>
             <input
               value={ownerName}
@@ -604,6 +621,10 @@ export default function PanPage() {
           Numbers to paste into the IRD portal. Not a filing.
         </p>
         <dl className="stats copy-stats">
+          <div>
+            <dt>Company</dt>
+            <dd>{companyLabel}</dd>
+          </div>
           <div>
             <dt>Owner</dt>
             <dd>{ownerName || '—'}</dd>
@@ -687,7 +708,7 @@ export default function PanPage() {
         </p>
         <ol className="check-list">
           <li>
-            Confirm Milan Nursery <strong>PAN is Active</strong> (dashboard).
+            Confirm {companyLabel} <strong>PAN is Active</strong> (dashboard).
           </li>
           <li>
             File for FY <strong>{filingYear || fiscalYear}</strong> (not the

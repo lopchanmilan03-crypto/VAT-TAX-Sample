@@ -109,6 +109,7 @@ export default function VatPage() {
 
   const periodLabel = formatMonthLabel(bsYear, month)
   const ratePct = (STANDARD_VAT_RATE * 100).toFixed(0)
+  const firmLabel = firmName.trim() || '—'
 
   function clearThisMonth() {
     setMonths((prev) => {
@@ -121,7 +122,7 @@ export default function VatPage() {
   return (
     <div className="page-section">
       <header className="section-intro">
-        <p className="firm-tag">Milan Flora Nursery VAT</p>
+        <p className="firm-tag">{firmLabel} VAT</p>
         <h1>Monthly VAT helper</h1>
         <p className="lede">
           Enter taxable sales and purchases with VAT for one month. See output
@@ -247,10 +248,14 @@ export default function VatPage() {
         <section className="panel results" aria-labelledby="vat-results-heading">
           <h2 id="vat-results-heading">VAT summary</h2>
           <p className="fy-tag">
-            {periodLabel} · standard rate {ratePct}%
+            {firmLabel} · {periodLabel} · standard rate {ratePct}%
           </p>
 
           <dl className="stats">
+            <div>
+              <dt>Firm</dt>
+              <dd>{firmLabel}</dd>
+            </div>
             <div>
               <dt>Taxable sales</dt>
               <dd>{formatNpr(result.taxableSales)}</dd>
@@ -351,8 +356,8 @@ export default function VatPage() {
         <h2 id="vat-check-heading">Simple monthly checklist</h2>
         <ol className="check-list">
           <li>
-            Use <strong>Milan Flora Nursery</strong> only — not Milan Nursery
-            PAN figures.
+            Use <strong>{firmLabel}</strong> only — not Milan Nursery PAN
+            figures.
           </li>
           <li>
             Issue proper <strong>VAT tax invoices</strong> on taxable sales.
