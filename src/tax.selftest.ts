@@ -6,6 +6,12 @@ import {
   roundMoney,
   summarizeTdsVouchers,
 } from './tax'
+import {
+  buildVatResult,
+  inputVatFromPurchases,
+  monthKey,
+  outputVatFromSales,
+} from './vat'
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg)
@@ -72,5 +78,19 @@ assert(
   buildTaxResult(autoProfit, 109_683.12).taxBeforeTds === 80_000,
   'auto-profit path should match 10L slab tax',
 )
+
+// VAT helper (Flora) — 13% standard rate
+assert(outputVatFromSales(100_000) === 13_000, 'output VAT 13% on 100k')
+assert(inputVatFromPurchases(50_000) === 6_500, 'input VAT 13% on 50k')
+const vatPayable = buildVatResult(100_000, 50_000, 6_500)
+assert(vatPayable.outputVat === 13_000, `vat output got ${vatPayable.outputVat}`)
+assert(vatPayable.payable === 6_500, `vat payable got ${vatPayable.payable}`)
+assert(vatPayable.refundCredit === 0, 'no refund when payable')
+const vatCredit = buildVatResult(10_000, 100_000, 13_000)
+assert(vatCredit.payable === 0, 'no payable when credit')
+assert(vatCredit.refundCredit === 11_700, `vat credit got ${vatCredit.refundCredit}`)
+const vatNil = buildVatResult(0, 0, 0)
+assert(vatNil.isNil === true, 'zero month should be nil')
+assert(monthKey('2083', '08') === '2083-08', 'month key format')
 
 console.log('tax.selftest: ok')
