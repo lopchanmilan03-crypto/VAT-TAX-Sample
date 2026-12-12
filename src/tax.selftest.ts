@@ -45,7 +45,9 @@ assert(
 
 assert(isFinanceMinistryPayer('Finance Ministry'), 'FM English match')
 assert(isFinanceMinistryPayer('Ministry of Finance'), 'MoF English match')
+assert(isFinanceMinistryPayer('MoF'), 'MoF token match')
 assert(!isFinanceMinistryPayer('Shangri-La Development Bank'), 'bank not FM')
+assert(!isFinanceMinistryPayer('Thermoforming Pvt Ltd'), 'mof substring false positive')
 
 const vouchers = [
   { ...createEmptyVoucher(), company: 'Finance Ministry', amount: '89,175.75' },

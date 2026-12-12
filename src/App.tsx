@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   buildTaxResult,
   formatNpr,
@@ -38,7 +38,7 @@ export default function App() {
   const [fmTds, setFmTds] = useState(String(DEFAULTS.fmTds))
   const [otherTds, setOtherTds] = useState(String(DEFAULTS.otherTds))
   const [showTdsHelper, setShowTdsHelper] = useState(true)
-  const [useVoucherTds, setUseVoucherTds] = useState(true)
+  const [useVoucherTds, setUseVoucherTds] = useState(false)
   const [voucherSummary, setVoucherSummary] = useState<TdsVoucherSummary | null>(
     null,
   )
@@ -47,12 +47,18 @@ export default function App() {
     setVoucherSummary(summary)
   }, [])
 
+  // Once the user enters voucher amounts, drive the calculator from the table.
+  useEffect(() => {
+    if (voucherSummary && voucherSummary.total > 0) {
+      setUseVoucherTds(true)
+    }
+  }, [voucherSummary])
+
   const salesN = parseNum(sales)
   const profitN = parseNum(profit)
   const expensesN = parseNum(expenses)
 
-  const fromVouchers =
-    useVoucherTds && voucherSummary !== null && voucherSummary.total > 0
+  const fromVouchers = useVoucherTds && voucherSummary !== null
 
   const tdsN = fromVouchers ? voucherSummary.total : parseNum(tdsPaid)
   const fmTdsN = fromVouchers ? voucherSummary.fmTotal : parseNum(fmTds)
@@ -83,7 +89,7 @@ export default function App() {
     setUseAutoProfit(false)
     setFmTds(String(DEFAULTS.fmTds))
     setOtherTds(String(DEFAULTS.otherTds))
-    setUseVoucherTds(true)
+    setUseVoucherTds(false)
   }
 
   return (

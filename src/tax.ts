@@ -140,7 +140,7 @@ export function isFinanceMinistryPayer(company: string): boolean {
     n.includes('ministry of finance') ||
     n.includes('fin. ministry') ||
     n.includes('fin ministry') ||
-    n.includes('mof') ||
+    /\bmof\b/.test(n) ||
     n.includes('अर्थ मन्त्रालय') ||
     n.includes('अर्थमन्त्रालय') ||
     n.includes('अर्थ मं')
