@@ -157,7 +157,9 @@
   color: var(--accent-deep);
 }
 
-.field input {
+.field input,
+.field select,
+.field textarea {
   appearance: none;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
@@ -169,10 +171,80 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.field input:focus {
+.field select {
+  cursor: pointer;
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+  line-height: 1.4;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.section-label {
+  margin: 0.35rem 0 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--line);
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.auto-profit-readout {
+  margin: 0 0 0.95rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.ird-prep,
+.ird-copy {
+  margin-top: 1rem;
+}
+
+.prep-grid {
+  display: grid;
+  gap: 0 0.85rem;
+}
+
+@media (min-width: 560px) {
+  .prep-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.copy-stats dd {
+  max-width: 65%;
+  overflow-wrap: anywhere;
+}
+
+.copy-notes {
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--line);
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.copy-notes p {
+  margin: 0 0 0.45rem;
+}
+
+.copy-notes p:last-child {
+  margin-bottom: 0;
 }
 
 .check {

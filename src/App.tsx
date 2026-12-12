@@ -10,16 +10,29 @@ import {
 import TdsVouchers from './TdsVouchers'
 import './App.css'
 
+const STORAGE_KEY = 'milan-nursery-tax-inputs-v1'
+
 const DEFAULTS = {
   fiscalYear: '2082/83',
-  sales: 1_961_663,
-  profit: 1_000_000,
-  expenses: '' as string | number,
-  tdsPaid: 109_683.12,
-  fmTds: 89_175.75,
-  otherTds: 20_507.37,
+  filingYear: '2082/83',
+  sales: '1961663',
+  cashSales: '',
+  purchases: '',
+  expenses: '',
+  profit: '1000000',
+  tdsPaid: '109683.12',
+  fmTds: '89175.75',
+  otherTds: '20507.37',
   useAutoProfit: false,
+  useVoucherTds: false,
+  estimatedReturnFiled: '' as '' | 'yes' | 'no',
+  ownerName: 'लाल बहादुर लोप्चन (Lal Bahadur Lopchan)',
+  pan: '600256023',
+  taxOfficeNote: '',
+  annexNotes: '',
 }
+
+type PersistedInputs = typeof DEFAULTS
 
 function parseNum(raw: string): number {
   const cleaned = raw.replace(/,/g, '').trim()
@@ -28,20 +41,43 @@ function parseNum(raw: string): number {
   return Number.isFinite(n) ? n : 0
 }
 
+function loadInputs(): PersistedInputs {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return { ...DEFAULTS }
+    const parsed = JSON.parse(raw) as Partial<PersistedInputs>
+    return { ...DEFAULTS, ...parsed }
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
 export default function App() {
-  const [fiscalYear, setFiscalYear] = useState(DEFAULTS.fiscalYear)
-  const [sales, setSales] = useState(String(DEFAULTS.sales))
-  const [profit, setProfit] = useState(String(DEFAULTS.profit))
-  const [expenses, setExpenses] = useState('')
-  const [tdsPaid, setTdsPaid] = useState(String(DEFAULTS.tdsPaid))
-  const [useAutoProfit, setUseAutoProfit] = useState(false)
-  const [fmTds, setFmTds] = useState(String(DEFAULTS.fmTds))
-  const [otherTds, setOtherTds] = useState(String(DEFAULTS.otherTds))
+  const [stored] = useState(() => loadInputs())
+  const [fiscalYear, setFiscalYear] = useState(stored.fiscalYear)
+  const [filingYear, setFilingYear] = useState(stored.filingYear)
+  const [sales, setSales] = useState(stored.sales)
+  const [cashSales, setCashSales] = useState(stored.cashSales)
+  const [purchases, setPurchases] = useState(stored.purchases)
+  const [expenses, setExpenses] = useState(stored.expenses)
+  const [profit, setProfit] = useState(stored.profit)
+  const [tdsPaid, setTdsPaid] = useState(stored.tdsPaid)
+  const [useAutoProfit, setUseAutoProfit] = useState(stored.useAutoProfit)
+  const [fmTds, setFmTds] = useState(stored.fmTds)
+  const [otherTds, setOtherTds] = useState(stored.otherTds)
   const [showTdsHelper, setShowTdsHelper] = useState(true)
-  const [useVoucherTds, setUseVoucherTds] = useState(false)
+  const [useVoucherTds, setUseVoucherTds] = useState(stored.useVoucherTds)
+  const [estimatedReturnFiled, setEstimatedReturnFiled] = useState<
+    '' | 'yes' | 'no'
+  >(stored.estimatedReturnFiled || '')
+  const [ownerName, setOwnerName] = useState(stored.ownerName)
+  const [pan, setPan] = useState(stored.pan)
+  const [taxOfficeNote, setTaxOfficeNote] = useState(stored.taxOfficeNote)
+  const [annexNotes, setAnnexNotes] = useState(stored.annexNotes)
   const [voucherSummary, setVoucherSummary] = useState<TdsVoucherSummary | null>(
     null,
   )
+  const [copyFlash, setCopyFlash] = useState(false)
 
   const onVoucherSummary = useCallback((summary: TdsVoucherSummary) => {
     setVoucherSummary(summary)
@@ -54,9 +90,56 @@ export default function App() {
     }
   }, [voucherSummary])
 
+  useEffect(() => {
+    const payload: PersistedInputs = {
+      fiscalYear,
+      filingYear,
+      sales,
+      cashSales,
+      purchases,
+      expenses,
+      profit,
+      tdsPaid,
+      fmTds,
+      otherTds,
+      useAutoProfit,
+      useVoucherTds,
+      estimatedReturnFiled,
+      ownerName,
+      pan,
+      taxOfficeNote,
+      annexNotes,
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+    } catch {
+      // ignore quota / private mode
+    }
+  }, [
+    fiscalYear,
+    filingYear,
+    sales,
+    cashSales,
+    purchases,
+    expenses,
+    profit,
+    tdsPaid,
+    fmTds,
+    otherTds,
+    useAutoProfit,
+    useVoucherTds,
+    estimatedReturnFiled,
+    ownerName,
+    pan,
+    taxOfficeNote,
+    annexNotes,
+  ])
+
   const salesN = parseNum(sales)
-  const profitN = parseNum(profit)
+  const cashSalesN = parseNum(cashSales)
+  const purchasesN = parseNum(purchases)
   const expensesN = parseNum(expenses)
+  const profitN = parseNum(profit)
 
   const fromVouchers = useVoucherTds && voucherSummary !== null
 
@@ -64,12 +147,15 @@ export default function App() {
   const fmTdsN = fromVouchers ? voucherSummary.fmTotal : parseNum(fmTds)
   const otherTdsN = fromVouchers ? voucherSummary.otherTotal : parseNum(otherTds)
 
+  const autoProfit = useMemo(
+    () => roundMoney(Math.max(0, salesN - purchasesN - expensesN)),
+    [salesN, purchasesN, expensesN],
+  )
+
   const taxableProfit = useMemo(() => {
-    if (useAutoProfit) {
-      return roundMoney(Math.max(0, salesN - expensesN))
-    }
+    if (useAutoProfit) return autoProfit
     return Math.max(0, profitN)
-  }, [useAutoProfit, salesN, expensesN, profitN])
+  }, [useAutoProfit, autoProfit, profitN])
 
   const result = useMemo(
     () => buildTaxResult(taxableProfit, tdsN),
@@ -79,34 +165,116 @@ export default function App() {
   const fmSales = reverseSalesFromTds(fmTdsN, 0.15)
   const otherSales = reverseSalesFromTds(otherTdsN, 0.015)
   const impliedSales = roundMoney(fmSales + otherSales)
+  const totalSalesInclCash = roundMoney(salesN + cashSalesN)
+
+  const estimatedLabel =
+    estimatedReturnFiled === 'yes'
+      ? 'Yes'
+      : estimatedReturnFiled === 'no'
+        ? 'No'
+        : 'Not set'
+
+  const irdCopyLines = useMemo(() => {
+    const netLabel = result.netPayable > 0 ? 'Net payable' : 'Surplus (credit)'
+    const netValue =
+      result.netPayable > 0 ? result.netPayable : result.surplus
+    return [
+      `Milan Nursery — IRD copy sheet`,
+      `Owner: ${ownerName || '—'}`,
+      `PAN: ${pan || '—'}`,
+      `Fiscal year: ${fiscalYear}`,
+      `Filing year: ${filingYear}`,
+      `Tax office note: ${taxOfficeNote || '—'}`,
+      `Estimated return filed: ${estimatedLabel}`,
+      ``,
+      `Sales (NPR): ${formatNpr(salesN)}`,
+      `Cash / walk-in sales (NPR): ${formatNpr(cashSalesN)}`,
+      `Total sales incl. cash (NPR): ${formatNpr(totalSalesInclCash)}`,
+      `Purchases / COGS (NPR): ${formatNpr(purchasesN)}`,
+      `Other expenses (NPR): ${formatNpr(expensesN)}`,
+      `Taxable profit (NPR): ${formatNpr(result.taxableProfit)}`,
+      `Tax before TDS (NPR): ${formatNpr(result.taxBeforeTds)}`,
+      `TDS credit (NPR): ${formatNpr(Math.max(0, tdsN))}`,
+      `${netLabel} (NPR): ${formatNpr(netValue)}`,
+      `Implied sales from TDS (NPR): ${formatNpr(impliedSales)}`,
+      ``,
+      `Annex / B2B notes: ${annexNotes || '—'}`,
+    ]
+  }, [
+    ownerName,
+    pan,
+    fiscalYear,
+    filingYear,
+    taxOfficeNote,
+    estimatedLabel,
+    salesN,
+    cashSalesN,
+    totalSalesInclCash,
+    purchasesN,
+    expensesN,
+    result,
+    tdsN,
+    impliedSales,
+    annexNotes,
+  ])
+
+  async function copyIrdSheet() {
+    const text = irdCopyLines.join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyFlash(true)
+      window.setTimeout(() => setCopyFlash(false), 2000)
+    } catch {
+      // fallback: select via prompt-less textarea approach
+      const ta = document.createElement('textarea')
+      ta.value = text
+      document.body.appendChild(ta)
+      ta.select()
+      try {
+        document.execCommand('copy')
+        setCopyFlash(true)
+        window.setTimeout(() => setCopyFlash(false), 2000)
+      } finally {
+        document.body.removeChild(ta)
+      }
+    }
+  }
 
   function resetDefaults() {
     setFiscalYear(DEFAULTS.fiscalYear)
-    setSales(String(DEFAULTS.sales))
-    setProfit(String(DEFAULTS.profit))
-    setExpenses('')
-    setTdsPaid(String(DEFAULTS.tdsPaid))
-    setUseAutoProfit(false)
-    setFmTds(String(DEFAULTS.fmTds))
-    setOtherTds(String(DEFAULTS.otherTds))
+    setFilingYear(DEFAULTS.filingYear)
+    setSales(DEFAULTS.sales)
+    setCashSales(DEFAULTS.cashSales)
+    setPurchases(DEFAULTS.purchases)
+    setExpenses(DEFAULTS.expenses)
+    setProfit(DEFAULTS.profit)
+    setTdsPaid(DEFAULTS.tdsPaid)
+    setUseAutoProfit(DEFAULTS.useAutoProfit)
+    setFmTds(DEFAULTS.fmTds)
+    setOtherTds(DEFAULTS.otherTds)
     setUseVoucherTds(false)
+    setEstimatedReturnFiled(DEFAULTS.estimatedReturnFiled)
+    setOwnerName(DEFAULTS.ownerName)
+    setPan(DEFAULTS.pan)
+    setTaxOfficeNote(DEFAULTS.taxOfficeNote)
+    setAnnexNotes(DEFAULTS.annexNotes)
   }
 
   return (
     <div className="page">
       <header className="hero">
         <p className="brand">Milan Nursery Tax Helper</p>
-        <h1>Estimate income tax for FY {fiscalYear}</h1>
+        <h1>Prepare yearly income tax for FY {fiscalYear}</h1>
         <p className="lede">
-          Quick sole-prop calculator for Milan Nursery working figures — edit
-          any field, or enter TDS vouchers below.
+          Sales, purchases, expenses, profit, and TDS — then copy a simple IRD
+          sheet. Guidance only; edit any field.
         </p>
       </header>
 
       <main className="layout">
         <section className="panel" aria-labelledby="inputs-heading">
           <div className="panel-head">
-            <h2 id="inputs-heading">Inputs</h2>
+            <h2 id="inputs-heading">Sales, costs &amp; profit</h2>
             <button type="button" className="linkish" onClick={resetDefaults}>
               Reset defaults
             </button>
@@ -130,25 +298,56 @@ export default function App() {
             />
           </label>
 
+          <label className="field">
+            <span>Cash / walk-in sales (NPR, optional)</span>
+            <input
+              value={cashSales}
+              onChange={(e) => setCashSales(e.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+            />
+            <span className="field-hint">
+              Shown on the IRD copy sheet. Add into sales above if you want it
+              inside auto profit.
+            </span>
+          </label>
+
+          <div className="section-label">Purchases &amp; expenses</div>
+
+          <label className="field">
+            <span>Purchases / cost of goods (NPR)</span>
+            <input
+              value={purchases}
+              onChange={(e) => setPurchases(e.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+            />
+          </label>
+
+          <label className="field">
+            <span>Other expenses (NPR, optional)</span>
+            <input
+              value={expenses}
+              onChange={(e) => setExpenses(e.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+            />
+          </label>
+
           <label className="check">
             <input
               type="checkbox"
               checked={useAutoProfit}
               onChange={(e) => setUseAutoProfit(e.target.checked)}
             />
-            <span>Auto profit = sales − expenses</span>
+            <span>Auto profit = sales − purchases − expenses</span>
           </label>
 
           {useAutoProfit ? (
-            <label className="field">
-              <span>Expenses (NPR, optional)</span>
-              <input
-                value={expenses}
-                onChange={(e) => setExpenses(e.target.value)}
-                inputMode="decimal"
-                placeholder="0"
-              />
-            </label>
+            <p className="auto-profit-readout" aria-live="polite">
+              Auto taxable profit:{' '}
+              <strong>{formatNpr(autoProfit)}</strong>
+            </p>
           ) : (
             <div className="field">
               <label className="field-label" htmlFor="profit-input">
@@ -177,6 +376,8 @@ export default function App() {
               </div>
             </div>
           )}
+
+          <div className="section-label">TDS credit</div>
 
           <label className="check">
             <input
@@ -257,6 +458,18 @@ export default function App() {
 
           <dl className="stats">
             <div>
+              <dt>Sales</dt>
+              <dd>{formatNpr(salesN)}</dd>
+            </div>
+            <div>
+              <dt>Purchases / COGS</dt>
+              <dd>{formatNpr(purchasesN)}</dd>
+            </div>
+            <div>
+              <dt>Other expenses</dt>
+              <dd>{formatNpr(expensesN)}</dd>
+            </div>
+            <div>
               <dt>Taxable profit</dt>
               <dd>{formatNpr(result.taxableProfit)}</dd>
             </div>
@@ -323,6 +536,150 @@ export default function App() {
         </section>
       </main>
 
+      <section className="panel ird-prep" aria-labelledby="ird-prep-heading">
+        <h2 id="ird-prep-heading">IRD prep notes (optional)</h2>
+        <p className="helper-note">
+          Editable notes for filing. Saved in this browser with the other inputs.
+        </p>
+
+        <div className="prep-grid">
+          <label className="field">
+            <span>Owner name</span>
+            <input
+              value={ownerName}
+              onChange={(e) => setOwnerName(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>PAN</span>
+            <input value={pan} onChange={(e) => setPan(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Filing year</span>
+            <input
+              value={filingYear}
+              onChange={(e) => setFilingYear(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Estimated return already filed?</span>
+            <select
+              value={estimatedReturnFiled}
+              onChange={(e) =>
+                setEstimatedReturnFiled(e.target.value as '' | 'yes' | 'no')
+              }
+            >
+              <option value="">Not set</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </label>
+        </div>
+
+        <label className="field">
+          <span>Tax office note</span>
+          <input
+            value={taxOfficeNote}
+            onChange={(e) => setTaxOfficeNote(e.target.value)}
+            placeholder="e.g. Budanilkantha / Kathmandu office"
+          />
+        </label>
+
+        <label className="field">
+          <span>Notes for Annex / B2B</span>
+          <textarea
+            value={annexNotes}
+            onChange={(e) => setAnnexNotes(e.target.value)}
+            rows={3}
+            placeholder="B2B bills, annex reminders, missing cash sales, etc."
+          />
+        </label>
+      </section>
+
+      <section className="panel ird-copy" aria-labelledby="ird-copy-heading">
+        <div className="panel-head">
+          <h2 id="ird-copy-heading">IRD copy sheet</h2>
+          <button type="button" className="btn" onClick={copyIrdSheet}>
+            {copyFlash ? 'Copied' : 'Copy text'}
+          </button>
+        </div>
+        <p className="helper-note">
+          Numbers to paste into the IRD portal. Not a filing.
+        </p>
+        <dl className="stats copy-stats">
+          <div>
+            <dt>Owner</dt>
+            <dd>{ownerName || '—'}</dd>
+          </div>
+          <div>
+            <dt>PAN</dt>
+            <dd>{pan || '—'}</dd>
+          </div>
+          <div>
+            <dt>Filing year</dt>
+            <dd>{filingYear || '—'}</dd>
+          </div>
+          <div>
+            <dt>Estimated return filed</dt>
+            <dd>{estimatedLabel}</dd>
+          </div>
+          <div>
+            <dt>Sales</dt>
+            <dd>{formatNpr(salesN)}</dd>
+          </div>
+          <div>
+            <dt>Cash / walk-in sales</dt>
+            <dd>{formatNpr(cashSalesN)}</dd>
+          </div>
+          <div>
+            <dt>Purchases / COGS</dt>
+            <dd>{formatNpr(purchasesN)}</dd>
+          </div>
+          <div>
+            <dt>Other expenses</dt>
+            <dd>{formatNpr(expensesN)}</dd>
+          </div>
+          <div>
+            <dt>Taxable profit</dt>
+            <dd>{formatNpr(result.taxableProfit)}</dd>
+          </div>
+          <div>
+            <dt>Tax before TDS</dt>
+            <dd>{formatNpr(result.taxBeforeTds)}</dd>
+          </div>
+          <div>
+            <dt>TDS credit</dt>
+            <dd>{formatNpr(Math.max(0, tdsN))}</dd>
+          </div>
+          <div className={result.netPayable > 0 ? 'emphasis due' : 'emphasis ok'}>
+            <dt>{result.netPayable > 0 ? 'Net payable' : 'Surplus (credit)'}</dt>
+            <dd>
+              {result.netPayable > 0
+                ? formatNpr(result.netPayable)
+                : formatNpr(result.surplus)}
+            </dd>
+          </div>
+          <div>
+            <dt>Implied sales from TDS</dt>
+            <dd>{formatNpr(impliedSales)}</dd>
+          </div>
+        </dl>
+        {(taxOfficeNote || annexNotes) && (
+          <div className="copy-notes">
+            {taxOfficeNote ? (
+              <p>
+                <strong>Tax office:</strong> {taxOfficeNote}
+              </p>
+            ) : null}
+            {annexNotes ? (
+              <p>
+                <strong>Annex / B2B:</strong> {annexNotes}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </section>
+
       <TdsVouchers onSummaryChange={onVoucherSummary} />
 
       <section className="panel checklist" aria-labelledby="checklist-heading">
@@ -332,22 +689,34 @@ export default function App() {
           first:
         </p>
         <ol className="check-list">
-          <li>Confirm Milan Nursery <strong>PAN is Active</strong> (dashboard).</li>
-          <li>File for FY <strong>2082/83</strong> (not the running 2083/84 year).</li>
-          <li>Sales / profit / TDS match your bills and vouchers.</li>
+          <li>
+            Confirm Milan Nursery <strong>PAN is Active</strong> (dashboard).
+          </li>
+          <li>
+            File for FY <strong>{filingYear || fiscalYear}</strong> (not the
+            running year if it has already changed).
+          </li>
+          <li>Sales / purchases / expenses / profit / TDS match your bills.</li>
           <li>Claim only TDS vouchers for this PAN and year.</li>
           <li>Complete Estimated Return first if the portal requires it.</li>
           <li>
             File on{' '}
-            <a href="https://taxpayerportalb.ird.gov.np/" target="_blank" rel="noreferrer">
+            <a
+              href="https://taxpayerportalb.ird.gov.np/"
+              target="_blank"
+              rel="noreferrer"
+            >
               taxpayerportalb.ird.gov.np
             </a>
-            ; if ATR says PAN does not exist, skip ATR and use Services or your tax office.
+            ; if ATR says PAN does not exist, skip ATR and use Services or your
+            tax office.
           </li>
           <li>Add cash / walk-in sales if any (TDS-implied sales miss these).</li>
-          <li>Keep expense bills if you deduct expenses.</li>
+          <li>Keep purchase and expense bills if you deduct them.</li>
           <li>Do not mix Milan Flora Nursery VAT into this return.</li>
-          <li>Tax clearance stays empty until the return is filed — that is normal.</li>
+          <li>
+            Tax clearance stays empty until the return is filed — that is normal.
+          </li>
         </ol>
       </section>
 

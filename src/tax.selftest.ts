@@ -60,4 +60,17 @@ assert(vs.otherTotal === 20_507.37, `voucher other got ${vs.otherTotal}`)
 assert(vs.total === 109_683.12, `voucher total got ${vs.total}`)
 assert(vs.impliedSales === 1_961_663, `voucher implied sales got ${vs.impliedSales}`)
 
+// Auto profit = sales − purchases − expenses (used by the UI)
+const salesSample = 1_961_663
+const purchasesSample = 700_000
+const expensesSample = 261_663
+const autoProfit = roundMoney(
+  Math.max(0, salesSample - purchasesSample - expensesSample),
+)
+assert(autoProfit === 1_000_000, `auto profit expected 1000000 got ${autoProfit}`)
+assert(
+  buildTaxResult(autoProfit, 109_683.12).taxBeforeTds === 80_000,
+  'auto-profit path should match 10L slab tax',
+)
+
 console.log('tax.selftest: ok')
