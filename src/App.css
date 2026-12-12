@@ -32,6 +32,43 @@
   line-height: 1.5;
 }
 
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: -0.25rem 0 0.85rem;
+}
+
+.preset {
+  border: 1px solid var(--line, #c9d2c4);
+  background: var(--panel-soft, #f3f6f0);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.preset:hover {
+  background: var(--accent-soft, #e4efe0);
+}
+
+.checklist {
+  margin-top: 1rem;
+}
+
+.check-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--ink-soft, #2f3a32);
+  line-height: 1.55;
+}
+
+.check-list li + li {
+  margin-top: 0.4rem;
+}
+
 .layout {
   display: grid;
   gap: 1rem;

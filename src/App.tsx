@@ -277,18 +277,27 @@ export default function App() {
 
       <section className="panel checklist" aria-labelledby="checklist-heading">
         <h2 id="checklist-heading">Before you file on IRD</h2>
+        <p className="helper-note">
+          Copy numbers from this app into the IRD portal yourself. Check these
+          first:
+        </p>
         <ol className="check-list">
           <li>Confirm Milan Nursery <strong>PAN is Active</strong> (dashboard).</li>
-          <li>File for FY <strong>2082/83</strong> only (not 2083/84).</li>
-          <li>Sales / profit / TDS figures should match your bills &amp; vouchers.</li>
-          <li>Claim <strong>only claimable TDS</strong> you can support with vouchers.</li>
-          <li>Complete <strong>Estimated Return</strong> first if the portal requires it.</li>
-          <li>If old <strong>ATR</strong> says “PAN does not exist,” skip it — use the new taxpayer portal.</li>
-          <li>Include <strong>cash / walk-in</strong> sales if any (TDS-implied sales miss these).</li>
-          <li>Have a rough <strong>expenses</strong> total ready if you are not just using target profit.</li>
+          <li>File for FY <strong>2082/83</strong> (not the running 2083/84 year).</li>
+          <li>Sales / profit / TDS match your bills and vouchers.</li>
+          <li>Claim only TDS vouchers for this PAN and year.</li>
+          <li>Complete Estimated Return first if the portal requires it.</li>
           <li>
-            Do <strong>not mix Milan Flora Nursery</strong> VAT bills into this return.
+            File on{' '}
+            <a href="https://taxpayerportalb.ird.gov.np/" target="_blank" rel="noreferrer">
+              taxpayerportalb.ird.gov.np
+            </a>
+            ; if ATR says PAN does not exist, skip ATR and use Services or your tax office.
           </li>
+          <li>Add cash / walk-in sales if any (TDS-implied sales miss these).</li>
+          <li>Keep expense bills if you deduct expenses.</li>
+          <li>Do not mix Milan Flora Nursery VAT into this return.</li>
+          <li>Tax clearance stays empty until the return is filed — that is normal.</li>
         </ol>
       </section>
 
