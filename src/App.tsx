@@ -129,14 +129,32 @@ export default function App() {
               />
             </label>
           ) : (
-            <label className="field">
-              <span>Taxable profit (NPR)</span>
+            <div className="field">
+              <label className="field-label" htmlFor="profit-input">
+                Taxable profit (NPR)
+              </label>
               <input
+                id="profit-input"
                 value={profit}
                 onChange={(e) => setProfit(e.target.value)}
                 inputMode="decimal"
               />
-            </label>
+              <p className="field-hint">
+                Any amount works (e.g. 5L / 10L / 15L / 20L). Try:
+              </p>
+              <div className="presets" role="group" aria-label="Profit presets">
+                {[500_000, 1_000_000, 1_500_000, 2_000_000].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className="preset"
+                    onClick={() => setProfit(String(n))}
+                  >
+                    {(n / 100_000).toFixed(0)}L
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
           <label className="field">
@@ -256,6 +274,23 @@ export default function App() {
           )}
         </section>
       </main>
+
+      <section className="panel checklist" aria-labelledby="checklist-heading">
+        <h2 id="checklist-heading">Before you file on IRD</h2>
+        <ol className="check-list">
+          <li>Confirm Milan Nursery <strong>PAN is Active</strong> (dashboard).</li>
+          <li>File for FY <strong>2082/83</strong> only (not 2083/84).</li>
+          <li>Sales / profit / TDS figures should match your bills &amp; vouchers.</li>
+          <li>Claim <strong>only claimable TDS</strong> you can support with vouchers.</li>
+          <li>Complete <strong>Estimated Return</strong> first if the portal requires it.</li>
+          <li>If old <strong>ATR</strong> says “PAN does not exist,” skip it — use the new taxpayer portal.</li>
+          <li>Include <strong>cash / walk-in</strong> sales if any (TDS-implied sales miss these).</li>
+          <li>Have a rough <strong>expenses</strong> total ready if you are not just using target profit.</li>
+          <li>
+            Do <strong>not mix Milan Flora Nursery</strong> VAT bills into this return.
+          </li>
+        </ol>
+      </section>
 
       <footer className="disclaimer" role="note">
         <strong>Disclaimer:</strong> Guidance only — not legal advice and not an

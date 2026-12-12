@@ -85,9 +85,39 @@
   margin-bottom: 0.85rem;
 }
 
-.field span {
+.field span,
+.field-label {
   font-size: 0.86rem;
   color: var(--muted);
+}
+
+.field-hint {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.preset {
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink-soft);
+  border-radius: 8px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset:hover {
+  border-color: var(--accent);
+  color: var(--accent-deep);
 }
 
 .field input {
@@ -239,6 +269,30 @@
   border-top: 1px solid var(--line);
   font-weight: 650;
   color: var(--ink);
+}
+
+.checklist {
+  margin-top: 1rem;
+}
+
+.checklist h2 {
+  margin-bottom: 0.65rem;
+}
+
+.check-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.check-list li {
+  margin-bottom: 0.4rem;
+}
+
+.check-list li:last-child {
+  margin-bottom: 0;
 }
 
 .disclaimer {

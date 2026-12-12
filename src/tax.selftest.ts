@@ -29,4 +29,15 @@ assert(
   `expected total implied sales 1961663 got ${roundMoney(fm + other)}`,
 )
 
+// Any profit amount is supported (5L / 15L / 20L samples)
+assert(buildTaxResult(500_000, 0).taxBeforeTds === 0, '5L profit tax should be 0')
+assert(
+  buildTaxResult(1_500_000, 0).taxBeforeTds === 230_000,
+  `15L tax expected 230000 got ${buildTaxResult(1_500_000, 0).taxBeforeTds}`,
+)
+assert(
+  buildTaxResult(2_000_000, 0).taxBeforeTds === 380_000,
+  `20L tax expected 380000 got ${buildTaxResult(2_000_000, 0).taxBeforeTds}`,
+)
+
 console.log('tax.selftest: ok')
