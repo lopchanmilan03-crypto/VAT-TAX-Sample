@@ -79,9 +79,21 @@ export default function PanPage() {
     null,
   )
   const [copyFlash, setCopyFlash] = useState(false)
+  const [prepSaveLabel, setPrepSaveLabel] = useState('Save')
+  const [prepSavedAt, setPrepSavedAt] = useState<number | null>(null)
 
   const onVoucherSummary = useCallback((summary: TdsVoucherSummary) => {
     setVoucherSummary(summary)
+  }, [])
+
+  const persistInputs = useCallback((payload: PersistedInputs) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+      return true
+    } catch {
+      // ignore quota / private mode
+      return false
+    }
   }, [])
 
   // Once the user enters voucher amounts, drive the calculator from the table.
@@ -112,11 +124,7 @@ export default function PanPage() {
       taxOfficeNote,
       annexNotes,
     }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
-    } catch {
-      // ignore quota / private mode
-    }
+    persistInputs(payload)
   }, [
     fiscalYear,
     filingYear,
@@ -136,7 +144,47 @@ export default function PanPage() {
     pan,
     taxOfficeNote,
     annexNotes,
+    persistInputs,
   ])
+
+  function savePrepNotes() {
+    const payload: PersistedInputs = {
+      fiscalYear,
+      filingYear,
+      sales,
+      cashSales,
+      purchases,
+      expenses,
+      profit,
+      tdsPaid,
+      fmTds,
+      otherTds,
+      useAutoProfit,
+      useVoucherTds,
+      estimatedReturnFiled,
+      companyName,
+      ownerName,
+      pan,
+      taxOfficeNote,
+      annexNotes,
+    }
+    const ok = persistInputs(payload)
+    if (!ok) return
+    const now = Date.now()
+    setPrepSavedAt(now)
+    setPrepSaveLabel('Saved')
+    window.setTimeout(() => setPrepSaveLabel('Save'), 2000)
+  }
+
+  const prepSavedFeedback =
+    prepSavedAt === null
+      ? null
+      : prepSaveLabel === 'Saved'
+        ? 'Saved just now'
+        : `Saved ${new Date(prepSavedAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}`
 
   const salesN = parseNum(sales)
   const cashSalesN = parseNum(cashSales)
@@ -543,9 +591,22 @@ export default function PanPage() {
       </main>
 
       <section className="panel ird-prep" aria-labelledby="ird-prep-heading">
-        <h2 id="ird-prep-heading">IRD prep notes (optional)</h2>
+        <div className="panel-head">
+          <h2 id="ird-prep-heading">IRD prep notes (optional)</h2>
+          <div className="save-actions">
+            {prepSavedFeedback ? (
+              <span className="save-status" aria-live="polite">
+                {prepSavedFeedback}
+              </span>
+            ) : null}
+            <button type="button" className="btn" onClick={savePrepNotes}>
+              {prepSaveLabel}
+            </button>
+          </div>
+        </div>
         <p className="helper-note">
-          Editable notes for filing. Saved in this browser with the other inputs.
+          Editable notes for filing. Auto-saved in this browser; use Save for a
+          clear confirmation.
         </p>
 
         <div className="prep-grid">

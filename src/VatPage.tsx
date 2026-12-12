@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { formatNpr } from './tax'
 import {
   BS_MONTHS,
@@ -69,6 +69,8 @@ export default function VatPage() {
   const [months, setMonths] = useState<Record<string, MonthInputs>>(
     stored.months,
   )
+  const [firmSaveLabel, setFirmSaveLabel] = useState('Save')
+  const [firmSavedAt, setFirmSavedAt] = useState<number | null>(null)
 
   const key = monthKey(bsYear, month)
   const current: MonthInputs = months[key] ?? EMPTY_MONTH
@@ -80,6 +82,16 @@ export default function VatPage() {
     }))
   }
 
+  const persistVat = useCallback((payload: PersistedVat) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+      return true
+    } catch {
+      // ignore quota / private mode
+      return false
+    }
+  }, [])
+
   useEffect(() => {
     const payload: PersistedVat = {
       bsYear,
@@ -88,12 +100,33 @@ export default function VatPage() {
       vatPanNote,
       months,
     }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
-    } catch {
-      // ignore quota / private mode
+    persistVat(payload)
+  }, [bsYear, month, firmName, vatPanNote, months, persistVat])
+
+  function saveFirmNotes() {
+    const payload: PersistedVat = {
+      bsYear,
+      month,
+      firmName,
+      vatPanNote,
+      months,
     }
-  }, [bsYear, month, firmName, vatPanNote, months])
+    const ok = persistVat(payload)
+    if (!ok) return
+    setFirmSavedAt(Date.now())
+    setFirmSaveLabel('Saved')
+    window.setTimeout(() => setFirmSaveLabel('Save'), 2000)
+  }
+
+  const firmSavedFeedback =
+    firmSavedAt === null
+      ? null
+      : firmSaveLabel === 'Saved'
+        ? 'Saved just now'
+        : `Saved ${new Date(firmSavedAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}`
 
   const salesN = parseAmount(current.taxableSales)
   const purchasesN = parseAmount(current.purchasesExVat)
@@ -329,9 +362,22 @@ export default function VatPage() {
       </main>
 
       <section className="panel ird-prep" aria-labelledby="vat-firm-heading">
-        <h2 id="vat-firm-heading">Firm notes (optional)</h2>
+        <div className="panel-head">
+          <h2 id="vat-firm-heading">Firm notes (optional)</h2>
+          <div className="save-actions">
+            {firmSavedFeedback ? (
+              <span className="save-status" aria-live="polite">
+                {firmSavedFeedback}
+              </span>
+            ) : null}
+            <button type="button" className="btn" onClick={saveFirmNotes}>
+              {firmSaveLabel}
+            </button>
+          </div>
+        </div>
         <p className="helper-note">
-          Saved in this browser with your monthly figures. Not sent to IRD.
+          Auto-saved in this browser with your monthly figures; use Save for a
+          clear confirmation. Not sent to IRD.
         </p>
         <div className="prep-grid">
           <label className="field">
