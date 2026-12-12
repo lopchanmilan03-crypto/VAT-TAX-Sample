@@ -1,0 +1,32 @@
+import {
+  buildTaxResult,
+  reverseSalesFromTds,
+  roundMoney,
+} from './tax'
+
+function assert(cond: boolean, msg: string) {
+  if (!cond) throw new Error(msg)
+}
+
+const r = buildTaxResult(1_000_000, 109_683.12)
+assert(r.taxBeforeTds === 80_000, `expected tax 80000 got ${r.taxBeforeTds}`)
+assert(
+  Math.abs(r.effectiveRate - 0.08) < 1e-9,
+  `expected 8% effective got ${r.effectiveRate}`,
+)
+assert(r.netPayable === 0, `expected net payable 0 got ${r.netPayable}`)
+assert(
+  Math.abs(r.surplus - 29_683.12) < 0.001,
+  `expected surplus ~29683.12 got ${r.surplus}`,
+)
+
+const fm = reverseSalesFromTds(89_175.75, 0.15)
+const other = reverseSalesFromTds(20_507.37, 0.015)
+assert(fm === 594_505, `expected FM sales 594505 got ${fm}`)
+assert(other === 1_367_158, `expected other sales 1367158 got ${other}`)
+assert(
+  roundMoney(fm + other) === 1_961_663,
+  `expected total implied sales 1961663 got ${roundMoney(fm + other)}`,
+)
+
+console.log('tax.selftest: ok')

@@ -1,0 +1,270 @@
+import { useMemo, useState } from 'react'
+import {
+  buildTaxResult,
+  formatNpr,
+  formatPct,
+  reverseSalesFromTds,
+  roundMoney,
+} from './tax'
+import './App.css'
+
+const DEFAULTS = {
+  fiscalYear: '2082/83',
+  sales: 1_961_663,
+  profit: 1_000_000,
+  expenses: '' as string | number,
+  tdsPaid: 109_683.12,
+  fmTds: 89_175.75,
+  otherTds: 20_507.37,
+  useAutoProfit: false,
+}
+
+function parseNum(raw: string): number {
+  const cleaned = raw.replace(/,/g, '').trim()
+  if (cleaned === '' || cleaned === '-') return 0
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : 0
+}
+
+export default function App() {
+  const [fiscalYear, setFiscalYear] = useState(DEFAULTS.fiscalYear)
+  const [sales, setSales] = useState(String(DEFAULTS.sales))
+  const [profit, setProfit] = useState(String(DEFAULTS.profit))
+  const [expenses, setExpenses] = useState('')
+  const [tdsPaid, setTdsPaid] = useState(String(DEFAULTS.tdsPaid))
+  const [useAutoProfit, setUseAutoProfit] = useState(false)
+  const [fmTds, setFmTds] = useState(String(DEFAULTS.fmTds))
+  const [otherTds, setOtherTds] = useState(String(DEFAULTS.otherTds))
+  const [showTdsHelper, setShowTdsHelper] = useState(true)
+
+  const salesN = parseNum(sales)
+  const profitN = parseNum(profit)
+  const expensesN = parseNum(expenses)
+  const tdsN = parseNum(tdsPaid)
+  const fmTdsN = parseNum(fmTds)
+  const otherTdsN = parseNum(otherTds)
+
+  const taxableProfit = useMemo(() => {
+    if (useAutoProfit) {
+      return roundMoney(Math.max(0, salesN - expensesN))
+    }
+    return Math.max(0, profitN)
+  }, [useAutoProfit, salesN, expensesN, profitN])
+
+  const result = useMemo(
+    () => buildTaxResult(taxableProfit, tdsN),
+    [taxableProfit, tdsN],
+  )
+
+  const fmSales = reverseSalesFromTds(fmTdsN, 0.15)
+  const otherSales = reverseSalesFromTds(otherTdsN, 0.015)
+  const impliedSales = roundMoney(fmSales + otherSales)
+
+  function resetDefaults() {
+    setFiscalYear(DEFAULTS.fiscalYear)
+    setSales(String(DEFAULTS.sales))
+    setProfit(String(DEFAULTS.profit))
+    setExpenses('')
+    setTdsPaid(String(DEFAULTS.tdsPaid))
+    setUseAutoProfit(false)
+    setFmTds(String(DEFAULTS.fmTds))
+    setOtherTds(String(DEFAULTS.otherTds))
+  }
+
+  return (
+    <div className="page">
+      <header className="hero">
+        <p className="brand">Milan Nursery Tax Helper</p>
+        <h1>Estimate income tax for FY {fiscalYear}</h1>
+        <p className="lede">
+          Quick sole-prop calculator for Milan Nursery working figures — edit
+          any field.
+        </p>
+      </header>
+
+      <main className="layout">
+        <section className="panel" aria-labelledby="inputs-heading">
+          <div className="panel-head">
+            <h2 id="inputs-heading">Inputs</h2>
+            <button type="button" className="linkish" onClick={resetDefaults}>
+              Reset defaults
+            </button>
+          </div>
+
+          <label className="field">
+            <span>Fiscal year</span>
+            <input
+              value={fiscalYear}
+              onChange={(e) => setFiscalYear(e.target.value)}
+              inputMode="text"
+            />
+          </label>
+
+          <label className="field">
+            <span>Sales amount (NPR)</span>
+            <input
+              value={sales}
+              onChange={(e) => setSales(e.target.value)}
+              inputMode="decimal"
+            />
+          </label>
+
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={useAutoProfit}
+              onChange={(e) => setUseAutoProfit(e.target.checked)}
+            />
+            <span>Auto profit = sales − expenses</span>
+          </label>
+
+          {useAutoProfit ? (
+            <label className="field">
+              <span>Expenses (NPR, optional)</span>
+              <input
+                value={expenses}
+                onChange={(e) => setExpenses(e.target.value)}
+                inputMode="decimal"
+                placeholder="0"
+              />
+            </label>
+          ) : (
+            <label className="field">
+              <span>Taxable profit (NPR)</span>
+              <input
+                value={profit}
+                onChange={(e) => setProfit(e.target.value)}
+                inputMode="decimal"
+              />
+            </label>
+          )}
+
+          <label className="field">
+            <span>TDS already paid (NPR)</span>
+            <input
+              value={tdsPaid}
+              onChange={(e) => setTdsPaid(e.target.value)}
+              inputMode="decimal"
+            />
+          </label>
+
+          <div className="helper-toggle">
+            <button
+              type="button"
+              className="linkish"
+              onClick={() => setShowTdsHelper((v) => !v)}
+              aria-expanded={showTdsHelper}
+            >
+              {showTdsHelper ? 'Hide' : 'Show'} TDS → sales helper
+            </button>
+          </div>
+
+          {showTdsHelper && (
+            <div className="helper-block">
+              <p className="helper-note">
+                Optional: reverse-estimate billed sales from TDS at known rates
+                (FM @ 15%, other payers @ 1.5%).
+              </p>
+              <label className="field">
+                <span>Finance Ministry TDS @ 15% (NPR)</span>
+                <input
+                  value={fmTds}
+                  onChange={(e) => setFmTds(e.target.value)}
+                  inputMode="decimal"
+                />
+              </label>
+              <label className="field">
+                <span>Other TDS @ 1.5% (NPR)</span>
+                <input
+                  value={otherTds}
+                  onChange={(e) => setOtherTds(e.target.value)}
+                  inputMode="decimal"
+                />
+              </label>
+            </div>
+          )}
+        </section>
+
+        <section className="panel results" aria-labelledby="results-heading">
+          <h2 id="results-heading">Estimated results</h2>
+          <p className="fy-tag">Using FY 2082/83 sole-prop slabs</p>
+
+          <dl className="stats">
+            <div>
+              <dt>Taxable profit</dt>
+              <dd>{formatNpr(result.taxableProfit)}</dd>
+            </div>
+            <div>
+              <dt>Tax before TDS</dt>
+              <dd>{formatNpr(result.taxBeforeTds)}</dd>
+            </div>
+            <div>
+              <dt>Effective rate</dt>
+              <dd>{formatPct(result.effectiveRate)}</dd>
+            </div>
+            <div>
+              <dt>TDS credit</dt>
+              <dd>{formatNpr(Math.max(0, tdsN))}</dd>
+            </div>
+            <div className={result.netPayable > 0 ? 'emphasis due' : 'emphasis ok'}>
+              <dt>{result.netPayable > 0 ? 'Net payable' : 'Surplus (credit)'}</dt>
+              <dd>
+                {result.netPayable > 0
+                  ? formatNpr(result.netPayable)
+                  : formatNpr(result.surplus)}
+              </dd>
+            </div>
+          </dl>
+
+          <h3>Slab breakdown</h3>
+          <ul className="breakdown">
+            {result.breakdown.length === 0 ? (
+              <li>No taxable profit.</li>
+            ) : (
+              result.breakdown.map((row) => (
+                <li key={row.label}>
+                  <span>{row.label}</span>
+                  <span>
+                    {formatNpr(row.amountInSlab)} → {formatNpr(row.tax)}
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>
+
+          {showTdsHelper && (
+            <>
+              <h3>Reverse sales from TDS</h3>
+              <ul className="breakdown">
+                <li>
+                  <span>FM sales (TDS ÷ 15%)</span>
+                  <span>{formatNpr(fmSales)}</span>
+                </li>
+                <li>
+                  <span>Other sales (TDS ÷ 1.5%)</span>
+                  <span>{formatNpr(otherSales)}</span>
+                </li>
+                <li className="total">
+                  <span>Implied billed sales</span>
+                  <span>{formatNpr(impliedSales)}</span>
+                </li>
+              </ul>
+              <p className="hint">
+                Cash / walk-in sales are not included in TDS-implied figures.
+              </p>
+            </>
+          )}
+        </section>
+      </main>
+
+      <footer className="disclaimer" role="note">
+        <strong>Disclaimer:</strong> Guidance only — not legal advice and not an
+        IRD filing. Tax rules change; confirm rates and your return on{' '}
+        <a href="https://ird.gov.np/" target="_blank" rel="noreferrer">
+          IRD Nepal
+        </a>{' '}
+        or with a licensed tax professional before you act.
+      </footer>
+    </div>
+  )
+}
