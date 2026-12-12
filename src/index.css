@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Sans+3:wght@400;600;650;700&display=swap');
+
+:root {
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --ink: #1c3024;
+  --ink-soft: #2c4535;
+  --muted: #5a6f60;
+  --accent: #2f6b4f;
+  --accent-deep: #1f4d38;
+  --accent-soft: rgba(47, 107, 79, 0.18);
+  --panel: rgba(255, 252, 247, 0.92);
+  --line: rgba(28, 48, 36, 0.1);
+  --line-strong: rgba(28, 48, 36, 0.18);
+  --bg1: #e8f0e6;
+  --bg2: #f4efe6;
+  --bg3: #dce8df;
+  font-family: var(--font-body);
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--ink);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background:
+    radial-gradient(1200px 500px at 10% -10%, var(--bg3), transparent 55%),
+    radial-gradient(900px 480px at 100% 0%, #efe6d6, transparent 50%),
+    linear-gradient(165deg, var(--bg1), var(--bg2) 55%, #eef3ea);
+}
+
+button,
+input {
+  font: inherit;
+}
