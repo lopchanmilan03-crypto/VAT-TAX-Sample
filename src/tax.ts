@@ -90,6 +90,105 @@ export function reverseSalesFromTds(tdsAmount: number, rate: number): number {
   return roundMoney(Math.max(0, tdsAmount) / rate)
 }
 
+/** One TDS payment voucher row (IRD-style list). Amount kept as string for editing. */
+export type TdsVoucher = {
+  id: string
+  taxOffice: string
+  voucherNo: string
+  company: string
+  date: string
+  revenueAccount: string
+  amount: string
+  taxReturnType: string
+}
+
+export type TdsVoucherSummary = {
+  total: number
+  fmTotal: number
+  otherTotal: number
+  fmSales: number
+  otherSales: number
+  impliedSales: number
+  rowCount: number
+}
+
+export const FM_TDS_RATE = 0.15
+export const OTHER_TDS_RATE = 0.015
+
+export function createEmptyVoucher(): TdsVoucher {
+  return {
+    id:
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `v-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    taxOffice: '',
+    voucherNo: '',
+    company: '',
+    date: '',
+    revenueAccount: '',
+    amount: '',
+    taxReturnType: '',
+  }
+}
+
+/** Finance Ministry payers use 15%; everyone else uses 1.5%. */
+export function isFinanceMinistryPayer(company: string): boolean {
+  const n = company.trim().toLowerCase()
+  if (!n) return false
+  return (
+    n.includes('finance ministry') ||
+    n.includes('ministry of finance') ||
+    n.includes('fin. ministry') ||
+    n.includes('fin ministry') ||
+    n.includes('mof') ||
+    n.includes('अर्थ मन्त्रालय') ||
+    n.includes('अर्थमन्त्रालय') ||
+    n.includes('अर्थ मं')
+  )
+}
+
+export function parseAmount(raw: string): number {
+  const cleaned = raw.replace(/,/g, '').trim()
+  if (cleaned === '' || cleaned === '-') return 0
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : 0
+}
+
+export function summarizeTdsVouchers(
+  vouchers: TdsVoucher[],
+): TdsVoucherSummary {
+  let total = 0
+  let fmTotal = 0
+  let otherTotal = 0
+  let rowCount = 0
+
+  for (const row of vouchers) {
+    const amount = parseAmount(row.amount)
+    if (amount === 0 && !row.company.trim() && !row.voucherNo.trim()) continue
+    rowCount += 1
+    if (amount <= 0) continue
+    total += amount
+    if (isFinanceMinistryPayer(row.company)) fmTotal += amount
+    else otherTotal += amount
+  }
+
+  total = roundMoney(total)
+  fmTotal = roundMoney(fmTotal)
+  otherTotal = roundMoney(otherTotal)
+  const fmSales = reverseSalesFromTds(fmTotal, FM_TDS_RATE)
+  const otherSales = reverseSalesFromTds(otherTotal, OTHER_TDS_RATE)
+
+  return {
+    total,
+    fmTotal,
+    otherTotal,
+    fmSales,
+    otherSales,
+    impliedSales: roundMoney(fmSales + otherSales),
+    rowCount,
+  }
+}
+
 export function roundMoney(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100
 }

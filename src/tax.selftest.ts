@@ -1,7 +1,10 @@
 import {
   buildTaxResult,
+  createEmptyVoucher,
+  isFinanceMinistryPayer,
   reverseSalesFromTds,
   roundMoney,
+  summarizeTdsVouchers,
 } from './tax'
 
 function assert(cond: boolean, msg: string) {
@@ -39,5 +42,20 @@ assert(
   buildTaxResult(2_000_000, 0).taxBeforeTds === 380_000,
   `20L tax expected 380000 got ${buildTaxResult(2_000_000, 0).taxBeforeTds}`,
 )
+
+assert(isFinanceMinistryPayer('Finance Ministry'), 'FM English match')
+assert(isFinanceMinistryPayer('Ministry of Finance'), 'MoF English match')
+assert(!isFinanceMinistryPayer('Shangri-La Development Bank'), 'bank not FM')
+
+const vouchers = [
+  { ...createEmptyVoucher(), company: 'Finance Ministry', amount: '89,175.75' },
+  { ...createEmptyVoucher(), company: 'Hotel Shanker', amount: '10000' },
+  { ...createEmptyVoucher(), company: 'NRB', amount: '10507.37' },
+]
+const vs = summarizeTdsVouchers(vouchers)
+assert(vs.fmTotal === 89_175.75, `voucher FM got ${vs.fmTotal}`)
+assert(vs.otherTotal === 20_507.37, `voucher other got ${vs.otherTotal}`)
+assert(vs.total === 109_683.12, `voucher total got ${vs.total}`)
+assert(vs.impliedSales === 1_961_663, `voucher implied sales got ${vs.impliedSales}`)
 
 console.log('tax.selftest: ok')

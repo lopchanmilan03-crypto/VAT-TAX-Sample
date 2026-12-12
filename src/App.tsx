@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   buildTaxResult,
   formatNpr,
   formatPct,
   reverseSalesFromTds,
   roundMoney,
+  type TdsVoucherSummary,
 } from './tax'
+import TdsVouchers from './TdsVouchers'
 import './App.css'
 
 const DEFAULTS = {
@@ -36,13 +38,25 @@ export default function App() {
   const [fmTds, setFmTds] = useState(String(DEFAULTS.fmTds))
   const [otherTds, setOtherTds] = useState(String(DEFAULTS.otherTds))
   const [showTdsHelper, setShowTdsHelper] = useState(true)
+  const [useVoucherTds, setUseVoucherTds] = useState(true)
+  const [voucherSummary, setVoucherSummary] = useState<TdsVoucherSummary | null>(
+    null,
+  )
+
+  const onVoucherSummary = useCallback((summary: TdsVoucherSummary) => {
+    setVoucherSummary(summary)
+  }, [])
 
   const salesN = parseNum(sales)
   const profitN = parseNum(profit)
   const expensesN = parseNum(expenses)
-  const tdsN = parseNum(tdsPaid)
-  const fmTdsN = parseNum(fmTds)
-  const otherTdsN = parseNum(otherTds)
+
+  const fromVouchers =
+    useVoucherTds && voucherSummary !== null && voucherSummary.total > 0
+
+  const tdsN = fromVouchers ? voucherSummary.total : parseNum(tdsPaid)
+  const fmTdsN = fromVouchers ? voucherSummary.fmTotal : parseNum(fmTds)
+  const otherTdsN = fromVouchers ? voucherSummary.otherTotal : parseNum(otherTds)
 
   const taxableProfit = useMemo(() => {
     if (useAutoProfit) {
@@ -69,6 +83,7 @@ export default function App() {
     setUseAutoProfit(false)
     setFmTds(String(DEFAULTS.fmTds))
     setOtherTds(String(DEFAULTS.otherTds))
+    setUseVoucherTds(true)
   }
 
   return (
@@ -78,7 +93,7 @@ export default function App() {
         <h1>Estimate income tax for FY {fiscalYear}</h1>
         <p className="lede">
           Quick sole-prop calculator for Milan Nursery working figures — edit
-          any field.
+          any field, or enter TDS vouchers below.
         </p>
       </header>
 
@@ -157,12 +172,28 @@ export default function App() {
             </div>
           )}
 
-          <label className="field">
-            <span>TDS already paid (NPR)</span>
+          <label className="check">
             <input
-              value={tdsPaid}
-              onChange={(e) => setTdsPaid(e.target.value)}
+              type="checkbox"
+              checked={useVoucherTds}
+              onChange={(e) => setUseVoucherTds(e.target.checked)}
+            />
+            <span>Use TDS from voucher table</span>
+          </label>
+
+          <label className="field">
+            <span>
+              TDS already paid (NPR)
+              {fromVouchers ? ' — from vouchers' : ''}
+            </span>
+            <input
+              value={fromVouchers ? String(voucherSummary.total) : tdsPaid}
+              onChange={(e) => {
+                setUseVoucherTds(false)
+                setTdsPaid(e.target.value)
+              }}
               inputMode="decimal"
+              readOnly={fromVouchers}
             />
           </label>
 
@@ -181,22 +212,33 @@ export default function App() {
             <div className="helper-block">
               <p className="helper-note">
                 Optional: reverse-estimate billed sales from TDS at known rates
-                (FM @ 15%, other payers @ 1.5%).
+                (FM @ 15%, other payers @ 1.5%). Filled from vouchers when that
+                option is on.
               </p>
               <label className="field">
                 <span>Finance Ministry TDS @ 15% (NPR)</span>
                 <input
-                  value={fmTds}
-                  onChange={(e) => setFmTds(e.target.value)}
+                  value={fromVouchers ? String(voucherSummary.fmTotal) : fmTds}
+                  onChange={(e) => {
+                    setUseVoucherTds(false)
+                    setFmTds(e.target.value)
+                  }}
                   inputMode="decimal"
+                  readOnly={fromVouchers}
                 />
               </label>
               <label className="field">
                 <span>Other TDS @ 1.5% (NPR)</span>
                 <input
-                  value={otherTds}
-                  onChange={(e) => setOtherTds(e.target.value)}
+                  value={
+                    fromVouchers ? String(voucherSummary.otherTotal) : otherTds
+                  }
+                  onChange={(e) => {
+                    setUseVoucherTds(false)
+                    setOtherTds(e.target.value)
+                  }}
                   inputMode="decimal"
+                  readOnly={fromVouchers}
                 />
               </label>
             </div>
@@ -274,6 +316,8 @@ export default function App() {
           )}
         </section>
       </main>
+
+      <TdsVouchers onSummaryChange={onVoucherSummary} />
 
       <section className="panel checklist" aria-labelledby="checklist-heading">
         <h2 id="checklist-heading">Before you file on IRD</h2>
