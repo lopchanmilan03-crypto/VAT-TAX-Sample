@@ -11,13 +11,32 @@ import TdsVouchers from './TdsVouchers'
 
 const STORAGE_KEY = 'milan-nursery-tax-inputs-v1'
 
+export type IndirectExpense = {
+  id: string
+  label: string
+  amount: string
+}
+
+function createEmptyExpense(): IndirectExpense {
+  return {
+    id:
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `e-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    label: '',
+    amount: '',
+  }
+}
+
 const DEFAULTS = {
   fiscalYear: '2082/83',
   filingYear: '2082/83',
   sales: '1961663',
   cashSales: '',
   purchases: '',
+  /** @deprecated Migrated into indirectExpenses on load */
   expenses: '',
+  indirectExpenses: [] as IndirectExpense[],
   profit: '1000000',
   tdsPaid: '109683.12',
   fmTds: '89175.75',
@@ -41,15 +60,65 @@ function parseNum(raw: string): number {
   return Number.isFinite(n) ? n : 0
 }
 
+function coerceStoredString(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return ''
+}
+
+function normalizeExpenses(
+  rows: unknown,
+  legacyExpenses?: string,
+): IndirectExpense[] {
+  if (Array.isArray(rows) && rows.length > 0) {
+    return rows.map((row) => {
+      const obj = typeof row === 'object' && row ? (row as Record<string, unknown>) : {}
+      return {
+        id:
+          typeof obj.id === 'string' && obj.id
+            ? obj.id
+            : createEmptyExpense().id,
+        label: coerceStoredString(obj.label),
+        amount: coerceStoredString(obj.amount),
+      }
+    })
+  }
+  const legacy = (legacyExpenses ?? '').trim()
+  if (legacy) {
+    return [{ ...createEmptyExpense(), label: 'Other expenses', amount: legacy }]
+  }
+  return [createEmptyExpense()]
+}
+
 function loadInputs(): PersistedInputs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...DEFAULTS }
+    if (!raw) {
+      return { ...DEFAULTS, indirectExpenses: [createEmptyExpense()] }
+    }
     const parsed = JSON.parse(raw) as Partial<PersistedInputs>
-    return { ...DEFAULTS, ...parsed }
+    const merged = { ...DEFAULTS, ...parsed }
+    return {
+      ...merged,
+      indirectExpenses: normalizeExpenses(
+        parsed.indirectExpenses,
+        typeof parsed.expenses === 'string' ? parsed.expenses : '',
+      ),
+    }
   } catch {
-    return { ...DEFAULTS }
+    return { ...DEFAULTS, indirectExpenses: [createEmptyExpense()] }
   }
+}
+
+function sumExpenseAmounts(rows: IndirectExpense[]): number {
+  return roundMoney(
+    rows.reduce((sum, row) => sum + parseNum(row.amount), 0),
+  )
+}
+
+function expenseDisplayLabel(row: IndirectExpense, index: number): string {
+  const label = row.label.trim()
+  return label || `Expense ${index + 1}`
 }
 
 export default function PanPage() {
@@ -59,7 +128,9 @@ export default function PanPage() {
   const [sales, setSales] = useState(stored.sales)
   const [cashSales, setCashSales] = useState(stored.cashSales)
   const [purchases, setPurchases] = useState(stored.purchases)
-  const [expenses, setExpenses] = useState(stored.expenses)
+  const [indirectExpenses, setIndirectExpenses] = useState<IndirectExpense[]>(
+    stored.indirectExpenses,
+  )
   const [profit, setProfit] = useState(stored.profit)
   const [tdsPaid, setTdsPaid] = useState(stored.tdsPaid)
   const [useAutoProfit, setUseAutoProfit] = useState(stored.useAutoProfit)
@@ -96,21 +167,16 @@ export default function PanPage() {
     }
   }, [])
 
-  // Once the user enters voucher amounts, drive the calculator from the table.
-  useEffect(() => {
-    if (voucherSummary && voucherSummary.total > 0) {
-      setUseVoucherTds(true)
-    }
-  }, [voucherSummary])
-
-  useEffect(() => {
-    const payload: PersistedInputs = {
+  const buildPayload = useCallback((): PersistedInputs => {
+    const expensesTotal = String(sumExpenseAmounts(indirectExpenses) || '')
+    return {
       fiscalYear,
       filingYear,
       sales,
       cashSales,
       purchases,
-      expenses,
+      expenses: expensesTotal,
+      indirectExpenses,
       profit,
       tdsPaid,
       fmTds,
@@ -124,14 +190,13 @@ export default function PanPage() {
       taxOfficeNote,
       annexNotes,
     }
-    persistInputs(payload)
   }, [
     fiscalYear,
     filingYear,
     sales,
     cashSales,
     purchases,
-    expenses,
+    indirectExpenses,
     profit,
     tdsPaid,
     fmTds,
@@ -144,31 +209,21 @@ export default function PanPage() {
     pan,
     taxOfficeNote,
     annexNotes,
-    persistInputs,
   ])
 
-  function savePrepNotes() {
-    const payload: PersistedInputs = {
-      fiscalYear,
-      filingYear,
-      sales,
-      cashSales,
-      purchases,
-      expenses,
-      profit,
-      tdsPaid,
-      fmTds,
-      otherTds,
-      useAutoProfit,
-      useVoucherTds,
-      estimatedReturnFiled,
-      companyName,
-      ownerName,
-      pan,
-      taxOfficeNote,
-      annexNotes,
+  // Once the user enters voucher amounts, drive the calculator from the table.
+  useEffect(() => {
+    if (voucherSummary && voucherSummary.total > 0) {
+      setUseVoucherTds(true)
     }
-    const ok = persistInputs(payload)
+  }, [voucherSummary])
+
+  useEffect(() => {
+    persistInputs(buildPayload())
+  }, [buildPayload, persistInputs])
+
+  function savePrepNotes() {
+    const ok = persistInputs(buildPayload())
     if (!ok) return
     const now = Date.now()
     setPrepSavedAt(now)
@@ -189,7 +244,16 @@ export default function PanPage() {
   const salesN = parseNum(sales)
   const cashSalesN = parseNum(cashSales)
   const purchasesN = parseNum(purchases)
-  const expensesN = parseNum(expenses)
+  const expensesN = sumExpenseAmounts(indirectExpenses)
+  const filledExpenses = useMemo(
+    () =>
+      indirectExpenses
+        .map((row, index) => ({ row, index }))
+        .filter(
+          ({ row }) => row.label.trim() !== '' || parseNum(row.amount) !== 0,
+        ),
+    [indirectExpenses],
+  )
   const profitN = parseNum(profit)
 
   const fromVouchers = useVoucherTds && voucherSummary !== null
@@ -231,6 +295,16 @@ export default function PanPage() {
     const netLabel = result.netPayable > 0 ? 'Net payable' : 'Surplus (credit)'
     const netValue =
       result.netPayable > 0 ? result.netPayable : result.surplus
+    const expenseLines =
+      filledExpenses.length === 0
+        ? [`Indirect expenses total (NPR): ${formatNpr(0)}`]
+        : [
+            `Indirect expenses total (NPR): ${formatNpr(expensesN)}`,
+            ...filledExpenses.map(
+              ({ row, index }) =>
+                `  - ${expenseDisplayLabel(row, index)}: ${formatNpr(parseNum(row.amount))}`,
+            ),
+          ]
     return [
       `${companyLabel} — IRD copy sheet`,
       `Company: ${companyLabel}`,
@@ -245,7 +319,7 @@ export default function PanPage() {
       `Cash / walk-in sales (NPR): ${formatNpr(cashSalesN)}`,
       `Total sales incl. cash (NPR): ${formatNpr(totalSalesInclCash)}`,
       `Purchases / COGS (NPR): ${formatNpr(purchasesN)}`,
-      `Other expenses (NPR): ${formatNpr(expensesN)}`,
+      ...expenseLines,
       `Taxable profit (NPR): ${formatNpr(result.taxableProfit)}`,
       `Tax before TDS (NPR): ${formatNpr(result.taxBeforeTds)}`,
       `TDS credit (NPR): ${formatNpr(Math.max(0, tdsN))}`,
@@ -267,6 +341,7 @@ export default function PanPage() {
     totalSalesInclCash,
     purchasesN,
     expensesN,
+    filledExpenses,
     result,
     tdsN,
     impliedSales,
@@ -294,13 +369,34 @@ export default function PanPage() {
     }
   }
 
+  function updateExpense(
+    id: string,
+    key: 'label' | 'amount',
+    value: string,
+  ) {
+    setIndirectExpenses((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, [key]: value } : row)),
+    )
+  }
+
+  function addExpense() {
+    setIndirectExpenses((rows) => [...rows, createEmptyExpense()])
+  }
+
+  function removeExpense(id: string) {
+    setIndirectExpenses((rows) => {
+      const next = rows.filter((row) => row.id !== id)
+      return next.length === 0 ? [createEmptyExpense()] : next
+    })
+  }
+
   function resetDefaults() {
     setFiscalYear(DEFAULTS.fiscalYear)
     setFilingYear(DEFAULTS.filingYear)
     setSales(DEFAULTS.sales)
     setCashSales(DEFAULTS.cashSales)
     setPurchases(DEFAULTS.purchases)
-    setExpenses(DEFAULTS.expenses)
+    setIndirectExpenses([createEmptyExpense()])
     setProfit(DEFAULTS.profit)
     setTdsPaid(DEFAULTS.tdsPaid)
     setUseAutoProfit(DEFAULTS.useAutoProfit)
@@ -379,15 +475,57 @@ export default function PanPage() {
             />
           </label>
 
-          <label className="field">
-            <span>Other expenses (NPR, optional)</span>
-            <input
-              value={expenses}
-              onChange={(e) => setExpenses(e.target.value)}
-              inputMode="decimal"
-              placeholder="0"
-            />
-          </label>
+          <fieldset className="expense-block">
+            <legend className="field-label">Indirect expenses (optional)</legend>
+            <div className="expense-head">
+              <button type="button" className="linkish" onClick={addExpense}>
+                Add expense
+              </button>
+            </div>
+            <p className="field-hint expense-hint">
+              Name each cost (rent, transport, wages…) so it shows on the report.
+            </p>
+            <ul className="expense-list">
+              {indirectExpenses.map((row, index) => (
+                <li key={row.id} className="expense-row">
+                  <label className="expense-label-field">
+                    <span className="sr-only">Expense label {index + 1}</span>
+                    <input
+                      value={row.label}
+                      onChange={(e) =>
+                        updateExpense(row.id, 'label', e.target.value)
+                      }
+                      placeholder="e.g. Rent"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className="expense-amount-field">
+                    <span className="sr-only">Amount NPR {index + 1}</span>
+                    <input
+                      value={row.amount}
+                      onChange={(e) =>
+                        updateExpense(row.id, 'amount', e.target.value)
+                      }
+                      inputMode="decimal"
+                      placeholder="NPR"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="linkish danger expense-remove"
+                    onClick={() => removeExpense(row.id)}
+                    aria-label={`Remove expense ${index + 1}`}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="expense-total" aria-live="polite">
+              Total indirect expenses: <strong>{formatNpr(expensesN)}</strong>
+            </p>
+          </fieldset>
 
           <label className="check">
             <input
@@ -395,7 +533,7 @@ export default function PanPage() {
               checked={useAutoProfit}
               onChange={(e) => setUseAutoProfit(e.target.checked)}
             />
-            <span>Auto profit = sales − purchases − expenses</span>
+            <span>Auto profit = sales − purchases − indirect expenses</span>
           </label>
 
           {useAutoProfit ? (
@@ -520,9 +658,15 @@ export default function PanPage() {
               <dd>{formatNpr(purchasesN)}</dd>
             </div>
             <div>
-              <dt>Other expenses</dt>
+              <dt>Indirect expenses</dt>
               <dd>{formatNpr(expensesN)}</dd>
             </div>
+            {filledExpenses.map(({ row, index }) => (
+              <div key={row.id} className="stat-sub">
+                <dt>{expenseDisplayLabel(row, index)}</dt>
+                <dd>{formatNpr(parseNum(row.amount))}</dd>
+              </div>
+            ))}
             <div>
               <dt>Taxable profit</dt>
               <dd>{formatNpr(result.taxableProfit)}</dd>
@@ -533,7 +677,12 @@ export default function PanPage() {
             </div>
             <div>
               <dt>Effective rate</dt>
-              <dd>{formatPct(result.effectiveRate)}</dd>
+              <dd>
+                {formatPct(result.effectiveRate)}
+                <span className="stat-hint">
+                  Tax before TDS ÷ taxable profit (not a slab rate).
+                </span>
+              </dd>
             </div>
             <div>
               <dt>TDS credit</dt>
@@ -715,9 +864,15 @@ export default function PanPage() {
             <dd>{formatNpr(purchasesN)}</dd>
           </div>
           <div>
-            <dt>Other expenses</dt>
+            <dt>Indirect expenses</dt>
             <dd>{formatNpr(expensesN)}</dd>
           </div>
+          {filledExpenses.map(({ row, index }) => (
+            <div key={row.id} className="stat-sub">
+              <dt>{expenseDisplayLabel(row, index)}</dt>
+              <dd>{formatNpr(parseNum(row.amount))}</dd>
+            </div>
+          ))}
           <div>
             <dt>Taxable profit</dt>
             <dd>{formatNpr(result.taxableProfit)}</dd>
@@ -775,7 +930,9 @@ export default function PanPage() {
             File for FY <strong>{filingYear || fiscalYear}</strong> (not the
             running year if it has already changed).
           </li>
-          <li>Sales / purchases / expenses / profit / TDS match your bills.</li>
+          <li>
+            Sales / purchases / labeled expenses / profit / TDS match your bills.
+          </li>
           <li>Claim only TDS vouchers for this PAN and year.</li>
           <li>Complete Estimated Return first if the portal requires it.</li>
           <li>
